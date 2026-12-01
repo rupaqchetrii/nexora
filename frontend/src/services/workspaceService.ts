@@ -1,4 +1,13 @@
-import type { Asset, EditorMode, Folder, FolderTreeNode, Notebook, Page } from '../types/workspace';
+import type {
+  Asset,
+  EditorMode,
+  Folder,
+  FolderTreeNode,
+  Notebook,
+  NoteTemplate,
+  Page,
+} from '../types/workspace';
+import { SYSTEM_TEMPLATES } from '../utils/templateCatalog';
 import { apiRequest } from './api';
 import { isSupabaseConfigured } from './supabase';
 
@@ -9,6 +18,7 @@ interface LocalWorkspaceState {
   notebooks: Notebook[];
   pages?: Page[];
   assets?: Asset[];
+  templates?: NoteTemplate[];
 }
 
 function nowIso(): string {
@@ -781,6 +791,61 @@ export const workspaceService = {
     }
     const state = loadLocalState();
     state.assets = (state.assets ?? []).filter((a) => a.id !== assetId);
+    saveLocalState(state);
+  },
+
+  async listTemplates(token?: string): Promise<NoteTemplate[]> {
+    if (isSupabaseConfigured && token) {
+      const remote = await apiRequest<NoteTemplate[]>('/api/v1/templates', { token });
+      return [...remote, ...SYSTEM_TEMPLATES];
+    }
+    const state = loadLocalState();
+    return [...(state.templates ?? []), ...SYSTEM_TEMPLATES];
+  },
+
+  async createTemplate(
+    input: {
+      name: string;
+      category?: string;
+      description?: string;
+      pageType?: EditorMode;
+      contentJson: Record<string, any>;
+      settingsJson?: Record<string, any>;
+    },
+    token?: string,
+  ): Promise<NoteTemplate> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<NoteTemplate>('/api/v1/templates', {
+        method: 'POST',
+        token,
+        body: JSON.stringify(input),
+      });
+    }
+    const state = loadLocalState();
+    const template: NoteTemplate = {
+      id: crypto.randomUUID(),
+      user_id: 'local-preview',
+      name: input.name.trim(),
+      category: input.category ?? 'Personal',
+      description: input.description?.trim() ?? '',
+      page_type: input.pageType ?? 'document',
+      content_json: input.contentJson,
+      settings_json: input.settingsJson ?? {},
+      is_system: false,
+      created_at: nowIso(),
+    };
+    state.templates = [template, ...(state.templates ?? [])];
+    saveLocalState(state);
+    return template;
+  },
+
+  async deleteTemplate(templateId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/templates/${templateId}`, { method: 'DELETE', token });
+      return;
+    }
+    const state = loadLocalState();
+    state.templates = (state.templates ?? []).filter((t) => t.id !== templateId);
     saveLocalState(state);
   },
 };

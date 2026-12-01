@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookTemplate,
   FolderPlus,
   FolderTree as FolderTreeIcon,
   Home,
@@ -57,6 +58,12 @@ export function WorkspaceLayout({
       to: '/workspace/library',
       icon: BookOpen,
       active: location.pathname === '/workspace/library',
+    },
+    {
+      label: 'Templates',
+      to: '/workspace/templates',
+      icon: BookTemplate,
+      active: location.pathname === '/workspace/templates',
     },
   ];
 

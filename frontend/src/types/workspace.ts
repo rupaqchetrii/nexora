@@ -96,3 +96,16 @@ export interface Asset {
   height?: number | null;
   created_at: string;
 }
+
+export interface NoteTemplate {
+  id: string;
+  user_id: string | null;
+  name: string;
+  category: string;
+  description: string;
+  page_type: EditorMode;
+  content_json: Record<string, any>;
+  settings_json: Record<string, any>;
+  is_system: boolean;
+  created_at: string;
+}

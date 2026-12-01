@@ -11,8 +11,13 @@ import { useWorkspaceData } from '../../hooks/useWorkspaceData';
 import type { Folder, Notebook } from '../../types/workspace';
 import { DashboardView } from './DashboardView';
 import { LibraryView } from './LibraryView';
+import { TemplatesView } from './TemplatesView';
 
-export function WorkspacePage({ mode }: { mode: 'dashboard' | 'library' | 'folder' }) {
+export function WorkspacePage({
+  mode,
+}: {
+  mode: 'dashboard' | 'library' | 'folder' | 'templates';
+}) {
   const { folderId } = useParams<{ folderId: string }>();
   const activeFolderId = mode === 'folder' ? folderId ?? null : null;
 
@@ -75,6 +80,8 @@ export function WorkspacePage({ mode }: { mode: 'dashboard' | 'library' | 'folde
         <div className="mx-auto max-w-5xl py-16 text-center text-sm text-text-secondary">
           Loading workspace...
         </div>
+      ) : mode === 'templates' ? (
+        <TemplatesView searchQuery={searchQuery} />
       ) : mode === 'dashboard' ? (
         <DashboardView
           folders={folders}

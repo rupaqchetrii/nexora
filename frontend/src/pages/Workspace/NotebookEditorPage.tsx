@@ -1,8 +1,10 @@
 import {
   ArrowLeft,
+  BookmarkPlus,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   FilePlus,
   Moon,
   Palette,
@@ -11,11 +13,13 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { CreativeCanvas } from '../../components/canvas/CreativeCanvas';
 import {
   NotebookEditor,
   type PageBackground,
 } from '../../components/editor/NotebookEditor';
+import { ExportModal } from '../../components/shared/ExportModal';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -50,6 +54,7 @@ export function NotebookEditorPage() {
 
   const [activePageId, setActivePageId] = useState<string | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const notebook = notebooks.find((n) => n.id === notebookId) ?? null;
   const parentFolder = notebook?.folder_id
@@ -87,6 +92,29 @@ export function NotebookEditorPage() {
   const handleUploadImage = async (file: File): Promise<string> => {
     const asset = await workspaceService.uploadImageAsset(file, session?.access_token);
     return asset.storage_path;
+  };
+
+  const handleSaveAsTemplate = async () => {
+    if (!activePage) return;
+    const defaultName = `${notebook?.title ?? 'Page'} Template`;
+    const name = window.prompt('Save current page as a reusable template:', defaultName);
+    if (!name || !name.trim()) return;
+    try {
+      await workspaceService.createTemplate(
+        {
+          name: name.trim(),
+          category: 'Personal',
+          description: `Saved from ${notebook?.title ?? 'notebook'}`,
+          pageType: activePage.page_type ?? notebook?.editor_mode ?? 'document',
+          contentJson: activePage.content,
+          settingsJson: activePage.settings ?? {},
+        },
+        session?.access_token,
+      );
+      toast.success(`Saved template "${name.trim()}".`);
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Failed to save template.');
+    }
   };
 
   const handleDuplicatePage = async (pageId: string) => {
@@ -176,6 +204,22 @@ export function NotebookEditorPage() {
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={handleSaveAsTemplate}
+              title="Save page as template"
+              aria-label="Save page as template"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-control border border-border bg-bg text-xs text-text-secondary hover:text-text-primary transition-colors"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              Save template
+            </button>
+
+            <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export
+            </Button>
 
             <button
               type="button"
@@ -322,6 +366,16 @@ export function NotebookEditorPage() {
           )}
         </main>
       </div>
+
+      {notebook && (
+        <ExportModal
+          open={exportOpen}
+          notebook={notebook}
+          pages={pages}
+          currentPage={activePage}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </div>
   );
 }
