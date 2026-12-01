@@ -26,9 +26,8 @@ export function LoginPage() {
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      setError(
-        'Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to frontend/.env.local.',
-      );
+      toast.success('Signed in to Local Preview Workspace.');
+      navigate('/workspace');
       return;
     }
 
@@ -68,6 +67,19 @@ export function LoginPage() {
               Access your personal notebooks and folders.
             </p>
           </div>
+
+          {!isSupabaseConfigured && (
+            <div className="mb-4 rounded-control border border-accent/30 bg-accent/10 px-3 py-2.5 text-xs text-text-primary flex items-center justify-between gap-2">
+              <span>Local Preview Mode active (saved in browser).</span>
+              <button
+                type="button"
+                onClick={() => navigate('/workspace')}
+                className="font-semibold text-accent hover:underline shrink-0"
+              >
+                Open Workspace →
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <Input
