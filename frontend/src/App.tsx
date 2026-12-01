@@ -40,7 +40,23 @@ export function App() {
             path="/workspace"
             element={
               <ProtectedRoute>
-                <WorkspacePage />
+                <WorkspacePage mode="dashboard" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workspace/library"
+            element={
+              <ProtectedRoute>
+                <WorkspacePage mode="library" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workspace/folders/:folderId"
+            element={
+              <ProtectedRoute>
+                <WorkspacePage mode="folder" />
               </ProtectedRoute>
             }
           />

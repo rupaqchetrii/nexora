@@ -1,132 +1,199 @@
-import { BookOpen, FolderTree, Home, LogOut, Menu, Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { BrandLogo } from '../../components/ui/BrandLogo';
-import { Button } from '../../components/ui/Button';
-import { ThemeToggle } from '../../components/ui/ThemeToggle';
-import { useAuth } from '../../context/AuthContext';
+import { useParams } from 'react-router-dom';
+import { WorkspaceLayout } from '../../components/layout/WorkspaceLayout';
+import {
+  DeleteFolderModal,
+  FolderModal,
+  MoveModal,
+  NotebookModal,
+} from '../../components/shared/WorkspaceModals';
+import { useWorkspaceData } from '../../hooks/useWorkspaceData';
+import type { Folder, Notebook } from '../../types/workspace';
+import { DashboardView } from './DashboardView';
+import { LibraryView } from './LibraryView';
 
-const navItems = [
-  { label: 'Home', icon: Home, active: true },
-  { label: 'My Notebooks', icon: BookOpen, active: false },
-  { label: 'Folders', icon: FolderTree, active: false },
-  { label: 'Trash', icon: Trash2, active: false },
-  { label: 'Settings', icon: Settings, active: false },
-];
+export function WorkspacePage({ mode }: { mode: 'dashboard' | 'library' | 'folder' }) {
+  const { folderId } = useParams<{ folderId: string }>();
+  const activeFolderId = mode === 'folder' ? folderId ?? null : null;
 
-export function WorkspacePage() {
-  const { user, signOut, isConfigured } = useAuth();
-  const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const {
+    folders,
+    notebooks,
+    isLoading,
+    createFolder,
+    updateFolder,
+    moveFolder,
+    deleteFolder,
+    createNotebook,
+    updateNotebook,
+    moveNotebook,
+    duplicateNotebook,
+    deleteNotebook,
+  } = useWorkspaceData();
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login');
-  };
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modal state
+  const [folderModal, setFolderModal] = useState<{
+    open: boolean;
+    folder?: Folder | null;
+    parentId?: string | null;
+  }>({ open: false });
+
+  const [notebookModal, setNotebookModal] = useState<{
+    open: boolean;
+    notebook?: Notebook | null;
+    defaultFolderId?: string | null;
+  }>({ open: false });
+
+  const [moveModal, setMoveModal] = useState<{
+    open: boolean;
+    itemType: 'folder' | 'notebook';
+    itemId: string;
+    itemName: string;
+    currentParentId: string | null;
+  } | null>(null);
+
+  const [deleteFolderTarget, setDeleteFolderTarget] = useState<Folder | null>(null);
+
+  const folderHasContents = (targetId: string) =>
+    folders.some((f) => f.parent_id === targetId) ||
+    notebooks.some((n) => n.folder_id === targetId);
 
   return (
-    <div className="min-h-screen bg-bg text-text-primary flex">
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          aria-hidden="true"
+    <WorkspaceLayout
+      folders={folders}
+      activeFolderId={activeFolderId}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      onNewFolder={(parentId = null) => setFolderModal({ open: true, parentId })}
+      onNewNotebook={(defaultFolderId = null) =>
+        setNotebookModal({ open: true, defaultFolderId })
+      }
+    >
+      {isLoading ? (
+        <div className="mx-auto max-w-5xl py-16 text-center text-sm text-text-secondary">
+          Loading workspace...
+        </div>
+      ) : mode === 'dashboard' ? (
+        <DashboardView
+          folders={folders}
+          notebooks={notebooks}
+          searchQuery={searchQuery}
+          onNewFolder={() => setFolderModal({ open: true, parentId: null })}
+          onNewNotebook={() => setNotebookModal({ open: true, defaultFolderId: null })}
+          onToggleNotebookFavourite={(nb) =>
+            updateNotebook.mutate({ id: nb.id, isFavourite: !nb.is_favourite })
+          }
+        />
+      ) : (
+        <LibraryView
+          folders={folders}
+          notebooks={notebooks}
+          currentFolderId={activeFolderId}
+          searchQuery={searchQuery}
+          onNewFolder={(parentId) => setFolderModal({ open: true, parentId })}
+          onRenameFolder={(folder) => setFolderModal({ open: true, folder })}
+          onMoveFolder={(folder) =>
+            setMoveModal({
+              open: true,
+              itemType: 'folder',
+              itemId: folder.id,
+              itemName: folder.name,
+              currentParentId: folder.parent_id,
+            })
+          }
+          onDeleteFolder={(folder) => setDeleteFolderTarget(folder)}
+          onToggleFolderFavourite={(folder) =>
+            updateFolder.mutate({ id: folder.id, isFavourite: !folder.is_favourite })
+          }
+          onNewNotebook={(fId) => setNotebookModal({ open: true, defaultFolderId: fId })}
+          onEditNotebook={(nb) => setNotebookModal({ open: true, notebook: nb })}
+          onMoveNotebook={(nb) =>
+            setMoveModal({
+              open: true,
+              itemType: 'notebook',
+              itemId: nb.id,
+              itemName: nb.title,
+              currentParentId: nb.folder_id,
+            })
+          }
+          onDuplicateNotebook={(nb) => duplicateNotebook.mutate(nb.id)}
+          onDeleteNotebook={(nb) => deleteNotebook.mutate(nb.id)}
+          onToggleNotebookFavourite={(nb) =>
+            updateNotebook.mutate({ id: nb.id, isFavourite: !nb.is_favourite })
+          }
         />
       )}
 
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-border bg-surface flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="h-16 px-4 border-b border-border flex items-center justify-between">
-          <BrandLogo to="/workspace" />
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close navigation"
-            className="lg:hidden p-1.5 rounded-control text-text-secondary hover:text-text-primary"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      <FolderModal
+        open={folderModal.open}
+        initialFolder={folderModal.folder}
+        parentId={folderModal.parentId}
+        folders={folders}
+        onClose={() => setFolderModal({ open: false })}
+        onSubmit={(data) => {
+          if (folderModal.folder) {
+            updateFolder.mutate({
+              id: folderModal.folder.id,
+              name: data.name,
+              colour: data.colour,
+            });
+          } else {
+            createFolder.mutate(data);
+          }
+        }}
+      />
 
-        <nav className="flex-1 p-3 space-y-1" aria-label="Workspace navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-control text-sm font-medium ${
-                  item.active
-                    ? 'bg-accent/10 text-accent'
-                    : 'text-text-secondary'
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{item.label}</span>
-              </div>
-            );
-          })}
-        </nav>
+      <NotebookModal
+        open={notebookModal.open}
+        initialNotebook={notebookModal.notebook}
+        defaultFolderId={notebookModal.defaultFolderId}
+        folders={folders}
+        onClose={() => setNotebookModal({ open: false })}
+        onSubmit={(data) => {
+          if (notebookModal.notebook) {
+            updateNotebook.mutate({
+              id: notebookModal.notebook.id,
+              title: data.title,
+              description: data.description,
+            });
+          } else {
+            createNotebook.mutate(data);
+          }
+        }}
+      />
 
-        <div className="p-3 border-t border-border space-y-2">
-          <div className="px-2 py-1">
-            <p className="text-xs font-medium text-text-primary truncate">
-              {user?.user_metadata?.display_name || user?.email || 'Local Preview'}
-            </p>
-            <p className="text-xs text-text-secondary truncate">
-              {user?.email ?? (isConfigured ? 'Authenticated' : 'Supabase not configured')}
-            </p>
-          </div>
-          {user && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start"
-              onClick={handleSignOut}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sign out
-            </Button>
-          )}
-        </div>
-      </aside>
+      {moveModal && (
+        <MoveModal
+          open={moveModal.open}
+          itemType={moveModal.itemType}
+          itemId={moveModal.itemId}
+          itemName={moveModal.itemName}
+          currentParentId={moveModal.currentParentId}
+          folders={folders}
+          onClose={() => setMoveModal(null)}
+          onMove={(destinationId) => {
+            if (moveModal.itemType === 'folder') {
+              moveFolder.mutate({ id: moveModal.itemId, destinationParentId: destinationId });
+            } else {
+              moveNotebook.mutate({ id: moveModal.itemId, destinationFolderId: destinationId });
+            }
+          }}
+        />
+      )}
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 border-b border-border bg-surface px-4 sm:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation"
-              className="lg:hidden p-2 rounded-control text-text-secondary hover:text-text-primary border border-border"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <h1 className="font-heading text-lg font-semibold text-text-primary">Workspace</h1>
-          </div>
-          <ThemeToggle />
-        </header>
-
-        <main className="flex-1 p-6 sm:p-10 flex items-center justify-center">
-          <div className="max-w-md w-full rounded-panel border border-border bg-surface p-8 text-center space-y-4">
-            <div className="mx-auto h-12 w-12 rounded-panel bg-accent/10 text-accent flex items-center justify-center">
-              <BookOpen className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <h2 className="font-heading text-xl font-semibold text-text-primary">
-              Your workspace is ready
-            </h2>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              Phase 1 (Foundation) is active. Nested folders, notebooks, and the rich document
-              editor will be unlocked in the next milestone.
-            </p>
-          </div>
-        </main>
-      </div>
-    </div>
+      <DeleteFolderModal
+        open={Boolean(deleteFolderTarget)}
+        folder={deleteFolderTarget}
+        hasContents={deleteFolderTarget ? folderHasContents(deleteFolderTarget.id) : false}
+        onClose={() => setDeleteFolderTarget(null)}
+        onConfirm={(strategy) => {
+          if (deleteFolderTarget) {
+            deleteFolder.mutate({ id: deleteFolderTarget.id, strategy });
+          }
+        }}
+      />
+    </WorkspaceLayout>
   );
 }

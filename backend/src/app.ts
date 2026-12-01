@@ -8,7 +8,9 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { foldersRouter } from './modules/folders/folders.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { notebooksRouter } from './modules/notebooks/notebooks.routes.js';
 import { profilesRouter } from './modules/profiles/profiles.routes.js';
 
 export function createApp() {
@@ -35,6 +37,8 @@ export function createApp() {
   app.use('/api/v1/health', healthRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/me', profilesRouter);
+  app.use('/api/v1/folders', foldersRouter);
+  app.use('/api/v1/notebooks', notebooksRouter);
 
   app.use((req, res) => {
     res.status(404).json({
