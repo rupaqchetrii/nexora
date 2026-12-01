@@ -1,6 +1,8 @@
+import { RotateCcw, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { WorkspaceLayout } from '../../components/layout/WorkspaceLayout';
+import { Button } from '../../components/ui/Button';
 import {
   DeleteFolderModal,
   FolderModal,
@@ -16,7 +18,7 @@ import { TemplatesView } from './TemplatesView';
 export function WorkspacePage({
   mode,
 }: {
-  mode: 'dashboard' | 'library' | 'folder' | 'templates';
+  mode: 'dashboard' | 'library' | 'folder' | 'templates' | 'favourites' | 'trash';
 }) {
   const { folderId } = useParams<{ folderId: string }>();
   const activeFolderId = mode === 'folder' ? folderId ?? null : null;
@@ -24,6 +26,7 @@ export function WorkspacePage({
   const {
     folders,
     notebooks,
+    trashedNotebooks,
     isLoading,
     createFolder,
     updateFolder,
@@ -34,6 +37,8 @@ export function WorkspacePage({
     moveNotebook,
     duplicateNotebook,
     deleteNotebook,
+    restoreNotebook,
+    permanentlyDeleteNotebook,
   } = useWorkspaceData();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,6 +87,90 @@ export function WorkspacePage({
         </div>
       ) : mode === 'templates' ? (
         <TemplatesView searchQuery={searchQuery} />
+      ) : mode === 'favourites' ? (
+        <div className="mx-auto max-w-5xl space-y-6">
+          <div>
+            <h1 className="font-heading text-2xl font-semibold text-text-primary">Favourites</h1>
+            <p className="text-sm text-text-secondary">
+              Your starred notebooks for quick access.
+            </p>
+          </div>
+          {notebooks.filter((n) => n.is_favourite).length === 0 ? (
+            <div className="rounded-panel border border-border bg-surface p-10 text-center text-sm text-text-secondary">
+              No favourite notebooks yet. Star any notebook to pin it here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {notebooks
+                .filter((n) => n.is_favourite)
+                .map((nb) => (
+                  <div
+                    key={nb.id}
+                    className="rounded-panel border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:border-accent/50 transition-colors"
+                  >
+                    <Link
+                      to={`/workspace/notebook/${nb.id}`}
+                      className="font-heading text-sm font-semibold text-text-primary hover:text-accent truncate"
+                    >
+                      {nb.title}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => updateNotebook.mutate({ id: nb.id, isFavourite: false })}
+                      aria-label="Remove from favourites"
+                      className="text-warning p-1"
+                    >
+                      <Star className="h-4 w-4" fill="currentColor" />
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      ) : mode === 'trash' ? (
+        <div className="mx-auto max-w-5xl space-y-6">
+          <div>
+            <h1 className="font-heading text-2xl font-semibold text-text-primary">Trash</h1>
+            <p className="text-sm text-text-secondary">
+              Restore deleted notebooks or remove them permanently.
+            </p>
+          </div>
+          {trashedNotebooks.length === 0 ? (
+            <div className="rounded-panel border border-border bg-surface p-10 text-center text-sm text-text-secondary">
+              Trash is empty.
+            </div>
+          ) : (
+            <div className="rounded-panel border border-border bg-surface divide-y divide-border">
+              {trashedNotebooks.map((nb) => (
+                <div key={nb.id} className="px-4 py-3 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-text-primary truncate">{nb.title}</p>
+                    <p className="text-xs text-text-secondary">
+                      Deleted {nb.deleted_at ? new Date(nb.deleted_at).toLocaleDateString() : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => restoreNotebook.mutate(nb.id)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Restore
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => permanentlyDeleteNotebook.mutate(nb.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-danger" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : mode === 'dashboard' ? (
         <DashboardView
           folders={folders}

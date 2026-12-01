@@ -29,6 +29,7 @@ export interface Notebook {
   editor_mode: EditorMode;
   is_favourite: boolean;
   is_archived: boolean;
+  deleted_at?: string | null;
   last_opened_at: string | null;
   created_at: string;
   updated_at: string;
@@ -70,7 +71,7 @@ export interface CanvasElement {
     fontSize?: number;
     colour?: string;
     background?: string;
-    shapeKind?: 'rect' | 'ellipse' | 'line';
+    shapeKind?: 'rect' | 'ellipse' | 'line' | 'triangle' | 'star' | 'arrow';
     strokeWidth?: number;
     opacity?: number;
     points?: number[];

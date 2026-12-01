@@ -8,9 +8,13 @@ vi.mock('react-konva', () => ({
   Group: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Rect: () => <div data-testid="konva-rect" />,
   Ellipse: () => <div data-testid="konva-ellipse" />,
+  RegularPolygon: () => <div data-testid="konva-triangle" />,
+  Star: () => <div data-testid="konva-star" />,
+  Arrow: () => <div data-testid="konva-arrow" />,
   Line: () => <div data-testid="konva-line" />,
   Text: ({ text }: { text?: string }) => <span>{text}</span>,
   Image: () => <div data-testid="konva-image" />,
+  Transformer: () => <div data-testid="konva-transformer" />,
 }));
 
 describe('CreativeCanvas', () => {

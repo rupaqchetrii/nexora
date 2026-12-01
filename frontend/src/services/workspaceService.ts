@@ -442,7 +442,14 @@ export const workspaceService = {
     if (isSupabaseConfigured && token) {
       return apiRequest<Notebook[]>('/api/v1/notebooks', { token });
     }
-    return loadLocalState().notebooks.filter((n) => !n.is_archived);
+    return loadLocalState().notebooks.filter((n) => !n.is_archived && !n.deleted_at);
+  },
+
+  async listTrashedNotebooks(token?: string): Promise<Notebook[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Notebook[]>('/api/v1/notebooks?archived=true', { token });
+    }
+    return loadLocalState().notebooks.filter((n) => Boolean(n.deleted_at));
   },
 
   async createNotebook(
@@ -559,6 +566,38 @@ export const workspaceService = {
         method: 'DELETE',
         token,
       });
+      return;
+    }
+    const state = loadLocalState();
+    const nb = state.notebooks.find((n) => n.id === id);
+    if (nb) {
+      nb.deleted_at = nowIso();
+      saveLocalState(state);
+    }
+  },
+
+  async restoreNotebook(id: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/notebooks/${id}`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ isArchived: false }),
+      });
+      return;
+    }
+    const state = loadLocalState();
+    const nb = state.notebooks.find((n) => n.id === id);
+    if (nb) {
+      nb.deleted_at = null;
+      nb.is_archived = false;
+      nb.updated_at = nowIso();
+      saveLocalState(state);
+    }
+  },
+
+  async permanentlyDeleteNotebook(id: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/notebooks/${id}`, { method: 'DELETE', token });
       return;
     }
     const state = loadLocalState();

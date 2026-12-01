@@ -19,9 +19,15 @@ export function useWorkspaceData() {
     queryFn: () => workspaceService.listNotebooks(token),
   });
 
+  const trashedQuery = useQuery({
+    queryKey: ['trashed-notebooks', token ?? 'local'],
+    queryFn: () => workspaceService.listTrashedNotebooks(token),
+  });
+
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['folders'] });
     queryClient.invalidateQueries({ queryKey: ['notebooks'] });
+    queryClient.invalidateQueries({ queryKey: ['trashed-notebooks'] });
   };
 
   const createFolder = useMutation({
@@ -131,9 +137,28 @@ export function useWorkspaceData() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const restoreNotebook = useMutation({
+    mutationFn: (id: string) => workspaceService.restoreNotebook(id, token),
+    onSuccess: () => {
+      invalidate();
+      toast.success('Notebook restored.');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const permanentlyDeleteNotebook = useMutation({
+    mutationFn: (id: string) => workspaceService.permanentlyDeleteNotebook(id, token),
+    onSuccess: () => {
+      invalidate();
+      toast.success('Notebook permanently deleted.');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   return {
     folders: foldersQuery.data ?? [],
     notebooks: notebooksQuery.data ?? [],
+    trashedNotebooks: trashedQuery.data ?? [],
     isLoading: foldersQuery.isLoading || notebooksQuery.isLoading,
     createFolder,
     updateFolder,
@@ -144,5 +169,7 @@ export function useWorkspaceData() {
     moveNotebook,
     duplicateNotebook,
     deleteNotebook,
+    restoreNotebook,
+    permanentlyDeleteNotebook,
   };
 }

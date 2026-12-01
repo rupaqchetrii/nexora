@@ -52,7 +52,7 @@ import { CalloutExtension, MathBlockExtension } from './extensions';
 
 const lowlight = createLowlight(common);
 
-export type PageBackground = 'blank' | 'lined' | 'grid' | 'dotted';
+export type PageBackground = 'blank' | 'lined' | 'grid' | 'dotted' | 'cornell';
 
 interface ToolbarButtonProps {
   onClick: () => void;
@@ -116,6 +116,8 @@ const BACKGROUND_STYLES: Record<PageBackground, string> = {
   grid: 'bg-surface bg-[linear-gradient(to_right,rgba(128,128,128,0.1)_1px,transparent_1px),linear-gradient(to_bottom,rgba(128,128,128,0.1)_1px,transparent_1px)] bg-[length:24px_24px]',
   dotted:
     'bg-surface bg-[radial-gradient(rgba(128,128,128,0.22)_1px,transparent_1px)] bg-[length:20px_20px]',
+  cornell:
+    'bg-surface bg-[linear-gradient(to_right,transparent_159px,rgba(212,91,98,0.45)_160px,transparent_161px),linear-gradient(to_bottom,transparent_31px,var(--nexora-border,#E9E8E4)_32px)] bg-[length:100%_100%,100%_32px]',
 };
 
 export function NotebookEditor({

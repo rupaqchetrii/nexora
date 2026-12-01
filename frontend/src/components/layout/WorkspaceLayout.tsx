@@ -8,6 +8,9 @@ import {
   Menu,
   Plus,
   Search,
+  Settings,
+  Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -16,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { buildFolderTree } from '../../services/workspaceService';
 import type { Folder } from '../../types/workspace';
 import { FolderTree } from '../folders/FolderTree';
+import { SettingsModal } from '../shared/SettingsModal';
 import { BrandLogo } from '../ui/BrandLogo';
 import { Button } from '../ui/Button';
 import { ThemeToggle } from '../ui/ThemeToggle';
@@ -43,6 +47,7 @@ export function WorkspaceLayout({
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const tree = buildFolderTree(folders);
 
@@ -52,7 +57,7 @@ export function WorkspaceLayout({
   };
 
   const navItems = [
-    { label: 'Dashboard', to: '/workspace', icon: Home, active: location.pathname === '/workspace' },
+    { label: 'Home', to: '/workspace', icon: Home, active: location.pathname === '/workspace' },
     {
       label: 'My Notebooks',
       to: '/workspace/library',
@@ -64,6 +69,18 @@ export function WorkspaceLayout({
       to: '/workspace/templates',
       icon: BookTemplate,
       active: location.pathname === '/workspace/templates',
+    },
+    {
+      label: 'Favourites',
+      to: '/workspace/favourites',
+      icon: Star,
+      active: location.pathname === '/workspace/favourites',
+    },
+    {
+      label: 'Trash',
+      to: '/workspace/trash',
+      icon: Trash2,
+      active: location.pathname === '/workspace/trash',
     },
   ];
 
@@ -156,6 +173,15 @@ export function WorkspaceLayout({
               {user?.email ?? 'Demo Session'}
             </p>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            Settings
+          </Button>
           {user && (
             <Button
               variant="ghost"
@@ -169,6 +195,8 @@ export function WorkspaceLayout({
           )}
         </div>
       </aside>
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-16 border-b border-border bg-surface px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
@@ -220,6 +248,7 @@ export function WorkspaceLayout({
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-8">{children}</main>
       </div>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

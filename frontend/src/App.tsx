@@ -70,6 +70,22 @@ export function App() {
             }
           />
           <Route
+            path="/workspace/favourites"
+            element={
+              <ProtectedRoute>
+                <WorkspacePage mode="favourites" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workspace/trash"
+            element={
+              <ProtectedRoute>
+                <WorkspacePage mode="trash" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/workspace/notebook/:notebookId"
             element={
               <ProtectedRoute>
