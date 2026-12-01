@@ -102,6 +102,14 @@ export function App() {
             }
           />
           <Route
+            path="/workspace/study"
+            element={
+              <ProtectedRoute>
+                <WorkspacePage mode="study" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/workspace/notebook/:notebookId"
             element={
               <ProtectedRoute>

@@ -16,6 +16,7 @@ import pagesRouter from './modules/pages/pages.routes.js';
 import { profilesRouter } from './modules/profiles/profiles.routes.js';
 import { searchRouter } from './modules/search/search.routes.js';
 import { sharesRouter } from './modules/shares/shares.routes.js';
+import { tasksRouter } from './modules/tasks/tasks.routes.js';
 import { templatesRouter } from './modules/templates/templates.routes.js';
 import { versionsRouter } from './modules/versions/versions.routes.js';
 
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/v1/assets', assetsRouter);
   app.use('/api/v1/templates', templatesRouter);
   app.use('/api/v1/search', searchRouter);
+  app.use('/api/v1', tasksRouter);
   app.use('/api/v1', versionsRouter);
   app.use('/api/v1', sharesRouter);
   app.use('/api/v1', pagesRouter);

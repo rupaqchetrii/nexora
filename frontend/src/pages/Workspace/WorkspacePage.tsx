@@ -13,12 +13,13 @@ import { useWorkspaceData } from '../../hooks/useWorkspaceData';
 import type { Folder, Notebook } from '../../types/workspace';
 import { DashboardView } from './DashboardView';
 import { LibraryView } from './LibraryView';
+import { StudyUtilitiesView } from './StudyUtilitiesView';
 import { TemplatesView } from './TemplatesView';
 
 export function WorkspacePage({
   mode,
 }: {
-  mode: 'dashboard' | 'library' | 'folder' | 'templates' | 'favourites' | 'trash';
+  mode: 'dashboard' | 'library' | 'folder' | 'templates' | 'favourites' | 'trash' | 'study';
 }) {
   const { folderId } = useParams<{ folderId: string }>();
   const activeFolderId = mode === 'folder' ? folderId ?? null : null;
@@ -85,6 +86,8 @@ export function WorkspacePage({
         <div className="mx-auto max-w-5xl py-16 text-center text-sm text-text-secondary">
           Loading workspace...
         </div>
+      ) : mode === 'study' ? (
+        <StudyUtilitiesView />
       ) : mode === 'templates' ? (
         <TemplatesView searchQuery={searchQuery} />
       ) : mode === 'favourites' ? (

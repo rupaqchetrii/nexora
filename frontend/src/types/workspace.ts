@@ -132,3 +132,33 @@ export interface ShareLink {
   revoked_at?: string | null;
   created_at: string;
 }
+
+export interface StudyTask {
+  id: string;
+  user_id: string;
+  notebook_id: string | null;
+  title: string;
+  subject: string;
+  due_at: string | null;
+  priority: 'low' | 'medium' | 'high';
+  status: 'todo' | 'done';
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface StudyReminder {
+  id: string;
+  user_id: string;
+  notebook_id: string | null;
+  title: string;
+  remind_at: string;
+  status: 'active' | 'dismissed';
+  created_at: string;
+}
+
+export interface FocusSession {
+  id: string;
+  label: string;
+  durationMinutes: number;
+  completedAt: string;
+}

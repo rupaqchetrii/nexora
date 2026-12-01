@@ -3,11 +3,14 @@ import type {
   EditorMode,
   Folder,
   FolderTreeNode,
+  FocusSession,
   Notebook,
   NoteTemplate,
   Page,
   PageVersion,
   ShareLink,
+  StudyReminder,
+  StudyTask,
 } from '../types/workspace';
 import { SYSTEM_TEMPLATES } from '../utils/templateCatalog';
 import { apiRequest } from './api';
@@ -23,6 +26,9 @@ interface LocalWorkspaceState {
   templates?: NoteTemplate[];
   versions?: PageVersion[];
   shares?: ShareLink[];
+  tasks?: StudyTask[];
+  reminders?: StudyReminder[];
+  focusSessions?: FocusSession[];
 }
 
 function nowIso(): string {
@@ -1056,5 +1062,138 @@ export const workspaceService = {
       ),
       folders: state.folders.filter((f) => f.name.toLowerCase().includes(q)),
     };
+  },
+
+  async listTasks(token?: string): Promise<StudyTask[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<StudyTask[]>('/api/v1/tasks', { token });
+    }
+    return loadLocalState().tasks ?? [];
+  },
+
+  async createTask(
+    input: {
+      title: string;
+      subject?: string;
+      notebookId?: string | null;
+      dueAt?: string | null;
+      priority?: 'low' | 'medium' | 'high';
+    },
+    token?: string,
+  ): Promise<StudyTask> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<StudyTask>('/api/v1/tasks', {
+        method: 'POST',
+        token,
+        body: JSON.stringify(input),
+      });
+    }
+    const state = loadLocalState();
+    const task: StudyTask = {
+      id: crypto.randomUUID(),
+      user_id: 'local-preview',
+      notebook_id: input.notebookId ?? null,
+      title: input.title.trim(),
+      subject: input.subject?.trim() ?? '',
+      due_at: input.dueAt ?? null,
+      priority: input.priority ?? 'medium',
+      status: 'todo',
+      completed_at: null,
+      created_at: nowIso(),
+    };
+    state.tasks = [task, ...(state.tasks ?? [])];
+    saveLocalState(state);
+    return task;
+  },
+
+  async toggleTask(
+    taskId: string,
+    status: 'todo' | 'done',
+    token?: string,
+  ): Promise<StudyTask> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<StudyTask>(`/api/v1/tasks/${taskId}`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ status }),
+      });
+    }
+    const state = loadLocalState();
+    const task = (state.tasks ?? []).find((t) => t.id === taskId);
+    if (!task) throw new Error('Task not found.');
+    task.status = status;
+    task.completed_at = status === 'done' ? nowIso() : null;
+    saveLocalState(state);
+    return task;
+  },
+
+  async deleteTask(taskId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/tasks/${taskId}`, { method: 'DELETE', token });
+      return;
+    }
+    const state = loadLocalState();
+    state.tasks = (state.tasks ?? []).filter((t) => t.id !== taskId);
+    saveLocalState(state);
+  },
+
+  async listReminders(token?: string): Promise<StudyReminder[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<StudyReminder[]>('/api/v1/reminders', { token });
+    }
+    return loadLocalState().reminders ?? [];
+  },
+
+  async createReminder(
+    input: { title: string; remindAt: string; notebookId?: string | null },
+    token?: string,
+  ): Promise<StudyReminder> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<StudyReminder>('/api/v1/reminders', {
+        method: 'POST',
+        token,
+        body: JSON.stringify(input),
+      });
+    }
+    const state = loadLocalState();
+    const reminder: StudyReminder = {
+      id: crypto.randomUUID(),
+      user_id: 'local-preview',
+      notebook_id: input.notebookId ?? null,
+      title: input.title.trim(),
+      remind_at: input.remindAt,
+      status: 'active',
+      created_at: nowIso(),
+    };
+    state.reminders = [reminder, ...(state.reminders ?? [])];
+    saveLocalState(state);
+    return reminder;
+  },
+
+  async deleteReminder(reminderId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/reminders/${reminderId}`, { method: 'DELETE', token });
+      return;
+    }
+    const state = loadLocalState();
+    state.reminders = (state.reminders ?? []).filter((r) => r.id !== reminderId);
+    saveLocalState(state);
+  },
+
+  listFocusSessions(): FocusSession[] {
+    return loadLocalState().focusSessions ?? [];
+  },
+
+  logFocusSession(label: string, durationMinutes: number): FocusSession {
+    const state = loadLocalState();
+    const entry: FocusSession = {
+      id: crypto.randomUUID(),
+      label: label.trim() || 'Focus session',
+      durationMinutes,
+      completedAt: nowIso(),
+    };
+    state.focusSessions = [entry, ...(state.focusSessions ?? [])].slice(0, 20);
+    saveLocalState(state);
+    return entry;
   },
 };

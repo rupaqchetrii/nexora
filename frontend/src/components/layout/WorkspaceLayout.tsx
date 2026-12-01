@@ -10,6 +10,7 @@ import {
   Search,
   Settings,
   Star,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -75,6 +76,12 @@ export function WorkspaceLayout({
       to: '/workspace/favourites',
       icon: Star,
       active: location.pathname === '/workspace/favourites',
+    },
+    {
+      label: 'Study Tools',
+      to: '/workspace/study',
+      icon: Timer,
+      active: location.pathname === '/workspace/study',
     },
     {
       label: 'Trash',
