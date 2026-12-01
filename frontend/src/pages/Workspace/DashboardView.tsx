@@ -200,9 +200,12 @@ function NotebookCard({
               style={{ backgroundColor: notebook.cover_path ?? '#7464D8' }}
               aria-hidden="true"
             />
-            <h3 className="font-heading text-sm font-semibold text-text-primary truncate">
+            <Link
+              to={`/workspace/notebook/${notebook.id}`}
+              className="font-heading text-sm font-semibold text-text-primary hover:text-accent transition-colors truncate"
+            >
               {notebook.title}
-            </h3>
+            </Link>
           </div>
           <button
             type="button"

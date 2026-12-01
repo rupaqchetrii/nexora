@@ -296,9 +296,12 @@ export function LibraryView({
                         style={{ backgroundColor: nb.cover_path ?? '#7464D8' }}
                         aria-hidden="true"
                       />
-                      <h3 className="font-heading text-sm font-semibold text-text-primary truncate">
+                      <Link
+                        to={`/workspace/notebook/${nb.id}`}
+                        className="font-heading text-sm font-semibold text-text-primary hover:text-accent transition-colors truncate"
+                      >
                         {nb.title}
-                      </h3>
+                      </Link>
                     </div>
                     <button
                       type="button"
@@ -382,7 +385,12 @@ export function LibraryView({
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-text-primary truncate">{nb.title}</p>
+                    <Link
+                      to={`/workspace/notebook/${nb.id}`}
+                      className="text-sm font-medium text-text-primary hover:text-accent transition-colors truncate block"
+                    >
+                      {nb.title}
+                    </Link>
                     <p className="text-xs text-text-secondary truncate">
                       {nb.folder_id ? folderMap.get(nb.folder_id)?.name ?? 'Folder' : 'Root'} ·{' '}
                       {nb.editor_mode} · Updated{' '}

@@ -14,10 +14,32 @@ export interface Folder {
   created_at: string;
   updated_at: string;
 }
+export interface Page {
+  id: string;
+  notebook_id: string;
+  page_number: number;
+  content: Record<string, any>;
+  settings?: Record<string, any>;
+  is_favourite?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 
 export interface FolderTreeNode extends Folder {
   children: FolderTreeNode[];
 }
+export interface Page {
+  id: string;
+  notebook_id: string;
+  page_number: number;
+  content: Record<string, any>;
+  settings?: Record<string, any>;
+  is_favourite?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 
 export interface Notebook {
   id: string;
@@ -33,3 +55,14 @@ export interface Notebook {
   created_at: string;
   updated_at: string;
 }
+export interface Page {
+  id: string;
+  notebook_id: string;
+  page_number: number;
+  content: Record<string, any>;
+  settings?: Record<string, any>;
+  is_favourite?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+

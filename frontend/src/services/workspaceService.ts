@@ -1,4 +1,4 @@
-import type { EditorMode, Folder, FolderTreeNode, Notebook } from '../types/workspace';
+import type { EditorMode, Folder, FolderTreeNode, Notebook, Page } from '../types/workspace';
 import { apiRequest } from './api';
 import { isSupabaseConfigured } from './supabase';
 
@@ -7,6 +7,7 @@ const LOCAL_STORAGE_KEY = 'nexora-local-preview-v1';
 interface LocalWorkspaceState {
   folders: Folder[];
   notebooks: Notebook[];
+  pages?: Page[];
 }
 
 function nowIso(): string {
@@ -97,7 +98,55 @@ function createSampleState(): LocalWorkspaceState {
     },
   ];
 
-  return { folders, notebooks };
+  return {
+    folders,
+    notebooks,
+    pages: [
+      {
+        id: '33333333-3333-4333-8333-333333333301',
+        notebook_id: '22222222-2222-4222-8222-222222222201',
+        page_number: 1,
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'heading',
+              attrs: { level: 1 },
+              content: [{ type: 'text', text: 'Limits and Continuity — Lecture 1' }],
+            },
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: 'A function f(x) has a limit L as x approaches a if for every ε > 0 there exists δ > 0 such that 0 < |x - a| < δ implies |f(x) - L| < ε.',
+                },
+              ],
+            },
+            {
+              type: 'taskList',
+              content: [
+                {
+                  type: 'taskItem',
+                  attrs: { checked: true },
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Review ε-δ definition' }] }],
+                },
+                {
+                  type: 'taskItem',
+                  attrs: { checked: false },
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Solve Squeeze Theorem practice problems' }] }],
+                },
+              ],
+            },
+          ],
+        },
+        settings: { background: 'lined', pageSize: 'A4' },
+        is_favourite: false,
+        created_at: now,
+        updated_at: now,
+      },
+    ],
+  };
 }
 
 function loadLocalState(): LocalWorkspaceState {
@@ -439,6 +488,158 @@ export const workspaceService = {
     }
     const state = loadLocalState();
     state.notebooks = state.notebooks.filter((n) => n.id !== id);
+    if (state.pages) {
+      state.pages = state.pages.filter((p) => p.notebook_id !== id);
+    }
     saveLocalState(state);
+  },
+
+  async listPages(notebookId: string, token?: string): Promise<Page[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page[]>(`/api/v1/notebooks/${notebookId}/pages`, { token });
+    }
+    const state = loadLocalState();
+    const pages = (state.pages ?? [])
+      .filter((p) => p.notebook_id === notebookId)
+      .sort((a, b) => a.page_number - b.page_number);
+
+    if (pages.length === 0) {
+      const created = await this.createPage(notebookId, { pageNumber: 1 }, token);
+      return [created];
+    }
+    return pages;
+  },
+
+  async createPage(
+    notebookId: string,
+    input: { pageNumber?: number; content?: Record<string, any>; settings?: Record<string, any> } = {},
+    token?: string,
+  ): Promise<Page> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page>(`/api/v1/notebooks/${notebookId}/pages`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify(input),
+      });
+    }
+    const state = loadLocalState();
+    const existing = (state.pages ?? []).filter((p) => p.notebook_id === notebookId);
+    const maxNum = existing.reduce((max, p) => Math.max(max, p.page_number), 0);
+    const now = nowIso();
+    const page: Page = {
+      id: crypto.randomUUID(),
+      notebook_id: notebookId,
+      page_number: input.pageNumber ?? maxNum + 1,
+      content: input.content ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+      settings: input.settings ?? { background: 'blank', pageSize: 'A4' },
+      is_favourite: false,
+      created_at: now,
+      updated_at: now,
+    };
+    state.pages = [...(state.pages ?? []), page];
+    saveLocalState(state);
+    return page;
+  },
+
+  async updatePage(
+    pageId: string,
+    input: {
+      pageNumber?: number;
+      content?: Record<string, any>;
+      settings?: Record<string, any>;
+      isFavourite?: boolean;
+    },
+    token?: string,
+  ): Promise<Page> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page>(`/api/v1/pages/${pageId}`, {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify(input),
+      });
+    }
+    const state = loadLocalState();
+    const pages = state.pages ?? [];
+    const page = pages.find((p) => p.id === pageId);
+    if (!page) throw new Error('Page not found.');
+    if (input.pageNumber !== undefined) page.page_number = input.pageNumber;
+    if (input.content !== undefined) page.content = input.content;
+    if (input.settings !== undefined) page.settings = input.settings;
+    if (input.isFavourite !== undefined) page.is_favourite = input.isFavourite;
+    page.updated_at = nowIso();
+    saveLocalState(state);
+    return page;
+  },
+
+  async deletePage(pageId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/pages/${pageId}`, {
+        method: 'DELETE',
+        token,
+      });
+      return;
+    }
+    const state = loadLocalState();
+    state.pages = (state.pages ?? []).filter((p) => p.id !== pageId);
+    saveLocalState(state);
+  },
+
+  async duplicatePage(pageId: string, token?: string): Promise<Page> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page>(`/api/v1/pages/${pageId}/duplicate`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({}),
+      });
+    }
+    const state = loadLocalState();
+    const pages = state.pages ?? [];
+    const src = pages.find((p) => p.id === pageId);
+    if (!src) throw new Error('Source page not found.');
+    const siblingMax = pages
+      .filter((p) => p.notebook_id === src.notebook_id)
+      .reduce((max, p) => Math.max(max, p.page_number), 0);
+    const now = nowIso();
+    const copy: Page = {
+      ...src,
+      id: crypto.randomUUID(),
+      page_number: siblingMax + 1,
+      content: JSON.parse(JSON.stringify(src.content)),
+      settings: src.settings ? { ...src.settings } : {},
+      created_at: now,
+      updated_at: now,
+    };
+    state.pages = [...pages, copy];
+    saveLocalState(state);
+    return copy;
+  },
+
+  async movePage(pageId: string, newPageNumber: number, token?: string): Promise<Page> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page>(`/api/v1/pages/${pageId}/move`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ newPageNumber }),
+      });
+    }
+    const state = loadLocalState();
+    const pages = state.pages ?? [];
+    const page = pages.find((p) => p.id === pageId);
+    if (!page) throw new Error('Page not found.');
+    const oldNumber = page.page_number;
+    if (oldNumber !== newPageNumber) {
+      for (const p of pages) {
+        if (p.notebook_id !== page.notebook_id || p.id === page.id) continue;
+        if (newPageNumber > oldNumber && p.page_number > oldNumber && p.page_number <= newPageNumber) {
+          p.page_number -= 1;
+        } else if (newPageNumber < oldNumber && p.page_number >= newPageNumber && p.page_number < oldNumber) {
+          p.page_number += 1;
+        }
+      }
+      page.page_number = newPageNumber;
+      page.updated_at = nowIso();
+      saveLocalState(state);
+    }
+    return page;
   },
 };

@@ -11,6 +11,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { foldersRouter } from './modules/folders/folders.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { notebooksRouter } from './modules/notebooks/notebooks.routes.js';
+import pagesRouter from './modules/pages/pages.routes.js';
 import { profilesRouter } from './modules/profiles/profiles.routes.js';
 
 export function createApp() {
@@ -39,6 +40,7 @@ export function createApp() {
   app.use('/api/v1/me', profilesRouter);
   app.use('/api/v1/folders', foldersRouter);
   app.use('/api/v1/notebooks', notebooksRouter);
+  app.use('/api/v1', pagesRouter);
 
   app.use((req, res) => {
     res.status(404).json({

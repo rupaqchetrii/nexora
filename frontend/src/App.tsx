@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from './pages/Auth/ForgotPasswordPage';
 import { LoginPage } from './pages/Auth/LoginPage';
 import { RegisterPage } from './pages/Auth/RegisterPage';
 import { LandingPage } from './pages/Landing/LandingPage';
+import { NotebookEditorPage } from './pages/Workspace/NotebookEditorPage';
 import { WorkspacePage } from './pages/Workspace/WorkspacePage';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -57,6 +58,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <WorkspacePage mode="folder" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/workspace/notebook/:notebookId"
+            element={
+              <ProtectedRoute>
+                <NotebookEditorPage />
               </ProtectedRoute>
             }
           />
