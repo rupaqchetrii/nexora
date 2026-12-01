@@ -110,3 +110,25 @@ export interface NoteTemplate {
   is_system: boolean;
   created_at: string;
 }
+
+export interface PageVersion {
+  id: string;
+  page_id: string;
+  version_number: number;
+  page_type: EditorMode;
+  content_snapshot_json: Record<string, any>;
+  settings_snapshot_json: Record<string, any>;
+  label: string;
+  created_at: string;
+}
+
+export interface ShareLink {
+  id: string;
+  resource_type: 'notebook' | 'page';
+  resource_id: string;
+  permission: 'view';
+  token?: string;
+  expires_at: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+}

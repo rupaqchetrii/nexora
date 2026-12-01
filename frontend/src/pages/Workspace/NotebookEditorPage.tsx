@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CloudOff,
   Download,
+  History,
   Home,
   Loader2,
   Maximize2,
@@ -15,6 +16,7 @@ import {
   PanelLeft,
   PanelRight,
   RefreshCw,
+  Search,
   Settings,
   Share2,
   Star,
@@ -22,6 +24,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -35,7 +38,10 @@ import {
 } from '../../components/editor/NotebookEditor';
 import { FolderTree } from '../../components/folders/FolderTree';
 import { ExportModal } from '../../components/shared/ExportModal';
+import { GlobalSearchModal } from '../../components/shared/GlobalSearchModal';
 import { SettingsModal } from '../../components/shared/SettingsModal';
+import { ShareModal } from '../../components/shared/ShareModal';
+import { VersionHistoryModal } from '../../components/shared/VersionHistoryModal';
 import {
   CreativeAssetStudio,
   type StudioAssetTab,
@@ -58,6 +64,7 @@ import type { Asset, CanvasElement, EditorMode, NoteTemplate } from '../../types
 export function NotebookEditorPage() {
   const { notebookId } = useParams<{ notebookId: string }>();
   const { session } = useAuth();
+  const queryClient = useQueryClient();
   const { showAnimations } = useTheme();
   const { notebooks, folders, updateNotebook } = useWorkspaceData();
   const {
@@ -82,6 +89,20 @@ export function NotebookEditorPage() {
 
   const [exportOpen, setExportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const [templates, setTemplates] = useState<NoteTemplate[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -198,15 +219,6 @@ export function NotebookEditorPage() {
     toast.success(`Applied "${tpl.name}".`);
   };
 
-  const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success('Notebook link copied to clipboard.');
-    } catch {
-      toast.info('Share link: ' + window.location.href);
-    }
-  };
-
   const ensureCanvasThen = (fn: () => void) => {
     if (activePageType !== 'canvas') {
       toast.info('Switch to or add a Canvas page (+ Canvas) to insert visual objects.');
@@ -317,6 +329,29 @@ export function NotebookEditorPage() {
 
             <button
               type="button"
+              onClick={() => setSearchOpen(true)}
+              title="Search workspace (Ctrl+K)"
+              aria-label="Search workspace"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-control border border-border bg-bg text-xs text-text-secondary hover:text-text-primary"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Search</span>
+              <kbd className="text-[10px] opacity-70">⌘K</kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              title="Version history"
+              aria-label="Version history"
+              className="hidden sm:inline-flex items-center gap-1 h-8 px-2.5 rounded-control border border-border bg-bg text-xs text-text-secondary hover:text-text-primary"
+            >
+              <History className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">History</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleSaveAsTemplate}
               title="Save page as template"
               aria-label="Save page as template"
@@ -331,7 +366,7 @@ export function NotebookEditorPage() {
               <span className="hidden sm:inline">Export</span>
             </Button>
 
-            <Button size="sm" variant="secondary" onClick={handleShare} className="hidden sm:inline-flex">
+            <Button size="sm" variant="secondary" onClick={() => setShareOpen(true)} className="hidden sm:inline-flex">
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               Share
             </Button>
@@ -628,14 +663,32 @@ export function NotebookEditorPage() {
       </div>
 
       {notebook && (
-        <ExportModal
-          open={exportOpen}
-          notebook={notebook}
-          pages={pages}
-          currentPage={activePage}
-          onClose={() => setExportOpen(false)}
-        />
+        <>
+          <ExportModal
+            open={exportOpen}
+            notebook={notebook}
+            pages={pages}
+            currentPage={activePage}
+            onClose={() => setExportOpen(false)}
+          />
+          <ShareModal
+            open={shareOpen}
+            notebook={notebook}
+            onClose={() => setShareOpen(false)}
+          />
+        </>
       )}
+
+      <VersionHistoryModal
+        open={historyOpen}
+        page={activePage}
+        onRestored={() => {
+          queryClient.invalidateQueries({ queryKey: ['notebook-pages', notebookId] });
+        }}
+        onClose={() => setHistoryOpen(false)}
+      />
+
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from './pages/Auth/ForgotPasswordPage';
 import { LoginPage } from './pages/Auth/LoginPage';
 import { RegisterPage } from './pages/Auth/RegisterPage';
 import { LandingPage } from './pages/Landing/LandingPage';
+import { SharedNotebookPage } from './pages/Shared/SharedNotebookPage';
 import { NotebookEditorPage } from './pages/Workspace/NotebookEditorPage';
 import { WorkspacePage } from './pages/Workspace/WorkspacePage';
 
@@ -37,6 +38,7 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/shared/:token" element={<SharedNotebookPage />} />
           <Route
             path="/workspace"
             element={

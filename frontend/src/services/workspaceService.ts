@@ -6,6 +6,8 @@ import type {
   Notebook,
   NoteTemplate,
   Page,
+  PageVersion,
+  ShareLink,
 } from '../types/workspace';
 import { SYSTEM_TEMPLATES } from '../utils/templateCatalog';
 import { apiRequest } from './api';
@@ -19,6 +21,8 @@ interface LocalWorkspaceState {
   pages?: Page[];
   assets?: Asset[];
   templates?: NoteTemplate[];
+  versions?: PageVersion[];
+  shares?: ShareLink[];
 }
 
 function nowIso(): string {
@@ -886,5 +890,171 @@ export const workspaceService = {
     const state = loadLocalState();
     state.templates = (state.templates ?? []).filter((t) => t.id !== templateId);
     saveLocalState(state);
+  },
+
+  async listPageVersions(pageId: string, token?: string): Promise<PageVersion[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<PageVersion[]>(`/api/v1/pages/${pageId}/versions`, { token });
+    }
+    const state = loadLocalState();
+    return (state.versions ?? [])
+      .filter((v) => v.page_id === pageId)
+      .sort((a, b) => b.version_number - a.version_number);
+  },
+
+  async createPageVersion(
+    pageId: string,
+    label?: string,
+    token?: string,
+  ): Promise<PageVersion> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<PageVersion>(`/api/v1/pages/${pageId}/versions`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ label }),
+      });
+    }
+    const state = loadLocalState();
+    const page = (state.pages ?? []).find((p) => p.id === pageId);
+    if (!page) throw new Error('Page not found.');
+    const existing = (state.versions ?? []).filter((v) => v.page_id === pageId);
+    const nextNum = existing.reduce((m, v) => Math.max(m, v.version_number), 0) + 1;
+    const version: PageVersion = {
+      id: crypto.randomUUID(),
+      page_id: pageId,
+      version_number: nextNum,
+      page_type: page.page_type ?? 'document',
+      content_snapshot_json: JSON.parse(JSON.stringify(page.content ?? {})),
+      settings_snapshot_json: JSON.parse(JSON.stringify(page.settings ?? {})),
+      label: label?.trim() || `Snapshot v${nextNum}`,
+      created_at: nowIso(),
+    };
+    state.versions = [version, ...(state.versions ?? [])];
+    saveLocalState(state);
+    return version;
+  },
+
+  async restorePageVersion(
+    pageId: string,
+    versionId: string,
+    token?: string,
+  ): Promise<Page> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Page>(`/api/v1/pages/${pageId}/restore/${versionId}`, {
+        method: 'POST',
+        token,
+      });
+    }
+    const state = loadLocalState();
+    const version = (state.versions ?? []).find((v) => v.id === versionId && v.page_id === pageId);
+    if (!version) throw new Error('Version snapshot not found.');
+    const page = (state.pages ?? []).find((p) => p.id === pageId);
+    if (!page) throw new Error('Page not found.');
+    page.page_type = version.page_type;
+    page.content = JSON.parse(JSON.stringify(version.content_snapshot_json));
+    page.settings = JSON.parse(JSON.stringify(version.settings_snapshot_json));
+    page.updated_at = nowIso();
+    saveLocalState(state);
+    return page;
+  },
+
+  async listShareLinks(resourceId: string, token?: string): Promise<ShareLink[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<ShareLink[]>(`/api/v1/shares?resourceId=${resourceId}`, { token });
+    }
+    const state = loadLocalState();
+    return (state.shares ?? []).filter((s) => s.resource_id === resourceId && !s.revoked_at);
+  },
+
+  async createShareLink(
+    resourceId: string,
+    expiresInDays?: number,
+    token?: string,
+  ): Promise<ShareLink> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<ShareLink>('/api/v1/shares', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          resourceType: 'notebook',
+          resourceId,
+          permission: 'view',
+          expiresInDays,
+        }),
+      });
+    }
+    const state = loadLocalState();
+    const link: ShareLink = {
+      id: crypto.randomUUID(),
+      resource_type: 'notebook',
+      resource_id: resourceId,
+      permission: 'view',
+      token: crypto.randomUUID().replace(/-/g, ''),
+      expires_at: expiresInDays
+        ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString()
+        : null,
+      revoked_at: null,
+      created_at: nowIso(),
+    };
+    state.shares = [link, ...(state.shares ?? [])];
+    saveLocalState(state);
+    return link;
+  },
+
+  async revokeShareLink(shareId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/shares/${shareId}`, { method: 'DELETE', token });
+      return;
+    }
+    const state = loadLocalState();
+    const link = (state.shares ?? []).find((s) => s.id === shareId);
+    if (link) {
+      link.revoked_at = nowIso();
+      saveLocalState(state);
+    }
+  },
+
+  async getSharedNotebook(shareToken: string): Promise<{
+    notebook: Notebook;
+    pages: Page[];
+    permission: 'view';
+  }> {
+    if (isSupabaseConfigured) {
+      return apiRequest(`/api/v1/shared/${shareToken}`);
+    }
+    const state = loadLocalState();
+    const link = (state.shares ?? []).find(
+      (s) => s.token === shareToken && !s.revoked_at,
+    );
+    if (!link) throw new Error('Share link not found or revoked.');
+    if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) {
+      throw new Error('Share link has expired.');
+    }
+    const notebook = state.notebooks.find((n) => n.id === link.resource_id && !n.deleted_at);
+    if (!notebook) throw new Error('Shared notebook not found.');
+    const pages = (state.pages ?? [])
+      .filter((p) => p.notebook_id === notebook.id)
+      .sort((a, b) => a.page_number - b.page_number);
+    return { notebook, pages, permission: 'view' };
+  },
+
+  async globalSearch(
+    query: string,
+    token?: string,
+  ): Promise<{ notebooks: Notebook[]; folders: Folder[] }> {
+    const q = query.trim().toLowerCase();
+    if (!q) return { notebooks: [], folders: [] };
+    if (isSupabaseConfigured && token) {
+      return apiRequest(`/api/v1/search?q=${encodeURIComponent(q)}`, { token });
+    }
+    const state = loadLocalState();
+    return {
+      notebooks: state.notebooks.filter(
+        (n) =>
+          !n.deleted_at &&
+          (n.title.toLowerCase().includes(q) || n.description.toLowerCase().includes(q)),
+      ),
+      folders: state.folders.filter((f) => f.name.toLowerCase().includes(q)),
+    };
   },
 };
