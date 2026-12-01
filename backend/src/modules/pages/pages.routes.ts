@@ -108,6 +108,7 @@ pagesRouter.post('/notebooks/:notebookId/pages', authGuard, async (req, res, nex
       .insert({
         notebook_id: notebookId,
         page_number: pageNumber,
+        page_type: body.pageType,
         content: body.content ?? {},
         settings: body.settings ?? {},
       })
@@ -140,6 +141,7 @@ pagesRouter.patch('/pages/:id', authGuard, async (req, res, next) => {
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.pageNumber !== undefined) updates.page_number = body.pageNumber;
+    if (body.pageType !== undefined) updates.page_type = body.pageType;
     if (body.content !== undefined) updates.content = body.content;
     if (body.settings !== undefined) updates.settings = body.settings;
     if (body.isFavourite !== undefined) updates.is_favourite = body.isFavourite;

@@ -1,4 +1,4 @@
-import type { EditorMode, Folder, FolderTreeNode, Notebook, Page } from '../types/workspace';
+import type { Asset, EditorMode, Folder, FolderTreeNode, Notebook, Page } from '../types/workspace';
 import { apiRequest } from './api';
 import { isSupabaseConfigured } from './supabase';
 
@@ -8,6 +8,7 @@ interface LocalWorkspaceState {
   folders: Folder[];
   notebooks: Notebook[];
   pages?: Page[];
+  assets?: Asset[];
 }
 
 function nowIso(): string {
@@ -141,11 +142,75 @@ function createSampleState(): LocalWorkspaceState {
           ],
         },
         settings: { background: 'lined', pageSize: 'A4' },
+        page_type: 'document',
+        is_favourite: false,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: '33333333-3333-4333-8333-333333333302',
+        notebook_id: '22222222-2222-4222-8222-222222222202',
+        page_number: 1,
+        page_type: 'canvas',
+        content: {
+          schemaVersion: 1,
+          elements: [
+            {
+              id: 'el-1',
+              type: 'sticky-note',
+              x: 60,
+              y: 60,
+              width: 210,
+              height: 150,
+              rotation: -2,
+              zIndex: 1,
+              properties: {
+                text: 'Arrays vs Linked Lists\n• O(1) random access\n• O(1) head insert',
+                fontSize: 15,
+                colour: '#202127',
+                background: '#FEF3C7',
+              },
+            },
+            {
+              id: 'el-2',
+              type: 'sticky-note',
+              x: 320,
+              y: 80,
+              width: 210,
+              height: 150,
+              rotation: 1,
+              zIndex: 2,
+              properties: {
+                text: 'Binary Trees\nIn-order, Pre-order, Post-order traversals',
+                fontSize: 15,
+                colour: '#202127',
+                background: '#DBEAFE',
+              },
+            },
+            {
+              id: 'el-3',
+              type: 'sticker',
+              x: 560,
+              y: 70,
+              width: 90,
+              height: 90,
+              rotation: 0,
+              zIndex: 3,
+              properties: {
+                stickerEmoji: '💡',
+                stickerLabel: 'Key Idea',
+                fontSize: 48,
+              },
+            },
+          ],
+        },
+        settings: { background: 'dotted', pageSize: 'A4' },
         is_favourite: false,
         created_at: now,
         updated_at: now,
       },
     ],
+    assets: [],
   };
 }
 
@@ -512,7 +577,12 @@ export const workspaceService = {
 
   async createPage(
     notebookId: string,
-    input: { pageNumber?: number; content?: Record<string, any>; settings?: Record<string, any> } = {},
+    input: {
+      pageNumber?: number;
+      pageType?: EditorMode;
+      content?: Record<string, any>;
+      settings?: Record<string, any>;
+    } = {},
     token?: string,
   ): Promise<Page> {
     if (isSupabaseConfigured && token) {
@@ -524,13 +594,20 @@ export const workspaceService = {
     }
     const state = loadLocalState();
     const existing = (state.pages ?? []).filter((p) => p.notebook_id === notebookId);
+    const nb = state.notebooks.find((n) => n.id === notebookId);
+    const resolvedType = input.pageType ?? nb?.editor_mode ?? 'document';
     const maxNum = existing.reduce((max, p) => Math.max(max, p.page_number), 0);
     const now = nowIso();
     const page: Page = {
       id: crypto.randomUUID(),
       notebook_id: notebookId,
       page_number: input.pageNumber ?? maxNum + 1,
-      content: input.content ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+      page_type: resolvedType,
+      content:
+        input.content ??
+        (resolvedType === 'canvas'
+          ? { schemaVersion: 1, elements: [] }
+          : { type: 'doc', content: [{ type: 'paragraph' }] }),
       settings: input.settings ?? { background: 'blank', pageSize: 'A4' },
       is_favourite: false,
       created_at: now,
@@ -545,6 +622,7 @@ export const workspaceService = {
     pageId: string,
     input: {
       pageNumber?: number;
+      pageType?: EditorMode;
       content?: Record<string, any>;
       settings?: Record<string, any>;
       isFavourite?: boolean;
@@ -563,6 +641,7 @@ export const workspaceService = {
     const page = pages.find((p) => p.id === pageId);
     if (!page) throw new Error('Page not found.');
     if (input.pageNumber !== undefined) page.page_number = input.pageNumber;
+    if (input.pageType !== undefined) page.page_type = input.pageType;
     if (input.content !== undefined) page.content = input.content;
     if (input.settings !== undefined) page.settings = input.settings;
     if (input.isFavourite !== undefined) page.is_favourite = input.isFavourite;
@@ -641,5 +720,67 @@ export const workspaceService = {
       saveLocalState(state);
     }
     return page;
+  },
+
+  async listAssets(token?: string): Promise<Asset[]> {
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Asset[]>('/api/v1/assets', { token });
+    }
+    const state = loadLocalState();
+    return state.assets ?? [];
+  },
+
+  async uploadImageAsset(file: File, token?: string): Promise<Asset> {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
+    if (!allowed.includes(file.type)) {
+      throw new Error('Unsupported image format. Use JPEG, PNG, WebP, or SVG.');
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('Image exceeds the 10 MB limit.');
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Failed to read image file.'));
+      reader.readAsDataURL(file);
+    });
+
+    if (isSupabaseConfigured && token) {
+      return apiRequest<Asset>('/api/v1/assets', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({
+          originalName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          storagePath: dataUrl,
+        }),
+      });
+    }
+
+    const state = loadLocalState();
+    const asset: Asset = {
+      id: crypto.randomUUID(),
+      user_id: 'local-preview',
+      storage_path: dataUrl,
+      original_name: file.name,
+      mime_type: file.type,
+      size_bytes: file.size,
+      created_at: nowIso(),
+    };
+    state.assets = [asset, ...(state.assets ?? [])];
+    saveLocalState(state);
+    return asset;
+  },
+
+  async deleteAsset(assetId: string, token?: string): Promise<void> {
+    if (isSupabaseConfigured && token) {
+      await apiRequest(`/api/v1/assets/${assetId}`, { method: 'DELETE', token });
+      return;
+    }
+    const state = loadLocalState();
+    state.assets = (state.assets ?? []).filter((a) => a.id !== assetId);
+    saveLocalState(state);
   },
 };

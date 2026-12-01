@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { workspaceService } from '../services/workspaceService';
-import type { Page } from '../types/workspace';
+import type { EditorMode, Page } from '../types/workspace';
 
 export type SaveStatus = 'saved' | 'saving' | 'offline' | 'error';
 
@@ -107,7 +107,7 @@ export function useNotebookPages(notebookId: string | undefined) {
   }, [executeSave]);
 
   const createPage = useMutation({
-    mutationFn: (input?: { settings?: Record<string, any> }) =>
+    mutationFn: (input?: { pageType?: EditorMode; settings?: Record<string, any> }) =>
       workspaceService.createPage(notebookId!, input, token),
     onSuccess: () => {
       invalidatePages();

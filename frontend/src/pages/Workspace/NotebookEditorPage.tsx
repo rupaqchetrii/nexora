@@ -5,19 +5,24 @@ import {
   Copy,
   FilePlus,
   Moon,
+  Palette,
   Sun,
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { CreativeCanvas } from '../../components/canvas/CreativeCanvas';
 import {
   NotebookEditor,
   type PageBackground,
 } from '../../components/editor/NotebookEditor';
 import { Button } from '../../components/ui/Button';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotebookPages } from '../../hooks/useNotebookPages';
 import { useWorkspaceData } from '../../hooks/useWorkspaceData';
+import { workspaceService } from '../../services/workspaceService';
+import type { EditorMode } from '../../types/workspace';
 
 const BACKGROUNDS: { value: PageBackground; label: string }[] = [
   { value: 'blank', label: 'Blank' },
@@ -28,6 +33,7 @@ const BACKGROUNDS: { value: PageBackground; label: string }[] = [
 
 export function NotebookEditorPage() {
   const { notebookId } = useParams<{ notebookId: string }>();
+  const { session } = useAuth();
   const { notebooks, folders, updateNotebook } = useWorkspaceData();
   const { resolvedTheme, setTheme } = useTheme();
   const {
@@ -70,9 +76,17 @@ export function NotebookEditorPage() {
     });
   };
 
-  const handleAddPage = async () => {
-    const created = await createPage.mutateAsync({ settings: { background: pageBackground } });
+  const handleAddPage = async (pageType: EditorMode = 'document') => {
+    const created = await createPage.mutateAsync({
+      pageType,
+      settings: { background: pageType === 'canvas' ? 'dotted' : pageBackground },
+    });
     setActivePageId(created.id);
+  };
+
+  const handleUploadImage = async (file: File): Promise<string> => {
+    const asset = await workspaceService.uploadImageAsset(file, session?.access_token);
+    return asset.storage_path;
   };
 
   const handleDuplicatePage = async (pageId: string) => {
@@ -184,19 +198,36 @@ export function NotebookEditorPage() {
         {/* Page Strip Sidebar */}
         {!focusMode && (
           <aside className="hidden md:flex w-56 shrink-0 border-r border-border bg-surface flex-col p-3 gap-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                 Pages
               </span>
-              <Button size="sm" variant="secondary" onClick={handleAddPage}>
-                <FilePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  title="Add document page"
+                  onClick={() => handleAddPage('document')}
+                >
+                  <FilePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Doc
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  title="Add creative canvas page"
+                  onClick={() => handleAddPage('canvas')}
+                >
+                  <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                  Canvas
+                </Button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1.5">
               {pages.map((page, idx) => {
                 const isActive = page.id === activePage?.id;
+                const pageType = page.page_type ?? notebook?.editor_mode ?? 'document';
                 return (
                   <div
                     key={page.id}
@@ -209,9 +240,12 @@ export function NotebookEditorPage() {
                     <button
                       type="button"
                       onClick={() => setActivePageId(page.id)}
-                      className="flex-1 text-left truncate"
+                      className="flex-1 text-left truncate flex items-center gap-1.5"
                     >
-                      Page {idx + 1}
+                      <span>Page {idx + 1}</span>
+                      <span className="text-[10px] uppercase opacity-60">
+                        {pageType === 'canvas' ? 'canvas' : 'doc'}
+                      </span>
                     </button>
                     <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button
@@ -250,22 +284,40 @@ export function NotebookEditorPage() {
             </div>
           ) : (
             <div className="mx-auto w-full max-w-4xl flex-1 flex flex-col min-h-0">
-              <NotebookEditor
-                key={activePage.id}
-                pageId={activePage.id}
-                initialContent={activePage.content}
-                background={pageBackground}
-                saveStatus={saveStatus}
-                focusMode={focusMode}
-                onToggleFocusMode={() => setFocusMode((v) => !v)}
-                onRetrySave={retrySave}
-                onChange={(content) =>
-                  scheduleAutosave({
-                    pageId: activePage.id,
-                    content,
-                  })
-                }
-              />
+              {(activePage.page_type ?? notebook?.editor_mode ?? 'document') === 'canvas' ? (
+                <CreativeCanvas
+                  key={activePage.id}
+                  pageId={activePage.id}
+                  initialContent={activePage.content}
+                  background={pageBackground}
+                  saveStatus={saveStatus}
+                  onRetrySave={retrySave}
+                  onUploadImage={handleUploadImage}
+                  onChange={(doc) =>
+                    scheduleAutosave({
+                      pageId: activePage.id,
+                      content: doc,
+                    })
+                  }
+                />
+              ) : (
+                <NotebookEditor
+                  key={activePage.id}
+                  pageId={activePage.id}
+                  initialContent={activePage.content}
+                  background={pageBackground}
+                  saveStatus={saveStatus}
+                  focusMode={focusMode}
+                  onToggleFocusMode={() => setFocusMode((v) => !v)}
+                  onRetrySave={retrySave}
+                  onChange={(content) =>
+                    scheduleAutosave({
+                      pageId: activePage.id,
+                      content,
+                    })
+                  }
+                />
+              )}
             </div>
           )}
         </main>

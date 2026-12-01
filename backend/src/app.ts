@@ -8,6 +8,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { assetsRouter } from './modules/assets/assets.routes.js';
 import { foldersRouter } from './modules/folders/folders.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { notebooksRouter } from './modules/notebooks/notebooks.routes.js';
@@ -40,6 +41,7 @@ export function createApp() {
   app.use('/api/v1/me', profilesRouter);
   app.use('/api/v1/folders', foldersRouter);
   app.use('/api/v1/notebooks', notebooksRouter);
+  app.use('/api/v1/assets', assetsRouter);
   app.use('/api/v1', pagesRouter);
 
   app.use((req, res) => {

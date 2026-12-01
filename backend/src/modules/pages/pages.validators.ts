@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const createPageSchema = z.object({
   // pageNumber is optional; if omitted we will set it to the next index on the server
   pageNumber: z.number().int().positive().optional(),
+  pageType: z.enum(['document', 'canvas']).default('document'),
   content: z.record(z.unknown()).optional(),
   settings: z.record(z.unknown()).optional(),
 });
@@ -11,6 +12,7 @@ export const createPageSchema = z.object({
 // Schema for updating an existing page (partial)
 export const updatePageSchema = z.object({
   pageNumber: z.number().int().positive().optional(),
+  pageType: z.enum(['document', 'canvas']).optional(),
   content: z.record(z.unknown()).optional(),
   settings: z.record(z.unknown()).optional(),
   isFavourite: z.boolean().optional(),

@@ -14,32 +14,10 @@ export interface Folder {
   created_at: string;
   updated_at: string;
 }
-export interface Page {
-  id: string;
-  notebook_id: string;
-  page_number: number;
-  content: Record<string, any>;
-  settings?: Record<string, any>;
-  is_favourite?: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
 
 export interface FolderTreeNode extends Folder {
   children: FolderTreeNode[];
 }
-export interface Page {
-  id: string;
-  notebook_id: string;
-  page_number: number;
-  content: Record<string, any>;
-  settings?: Record<string, any>;
-  is_favourite?: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
 
 export interface Notebook {
   id: string;
@@ -55,10 +33,12 @@ export interface Notebook {
   created_at: string;
   updated_at: string;
 }
+
 export interface Page {
   id: string;
   notebook_id: string;
   page_number: number;
+  page_type?: EditorMode;
   content: Record<string, any>;
   settings?: Record<string, any>;
   is_favourite?: boolean;
@@ -66,3 +46,53 @@ export interface Page {
   updated_at: string;
 }
 
+export type CanvasElementType =
+  | 'text'
+  | 'image'
+  | 'sticker'
+  | 'sticky-note'
+  | 'shape'
+  | 'drawing';
+
+export interface CanvasElement {
+  id: string;
+  type: CanvasElementType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  zIndex: number;
+  locked?: boolean;
+  assetId?: string | null;
+  properties: {
+    text?: string;
+    fontSize?: number;
+    colour?: string;
+    background?: string;
+    shapeKind?: 'rect' | 'ellipse' | 'line';
+    strokeWidth?: number;
+    opacity?: number;
+    points?: number[];
+    stickerEmoji?: string;
+    stickerLabel?: string;
+    imageUrl?: string;
+  };
+}
+
+export interface CanvasDocument {
+  schemaVersion: 1;
+  elements: CanvasElement[];
+}
+
+export interface Asset {
+  id: string;
+  user_id: string;
+  storage_path: string;
+  original_name: string;
+  mime_type: string;
+  size_bytes: number;
+  width?: number | null;
+  height?: number | null;
+  created_at: string;
+}
