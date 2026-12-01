@@ -86,6 +86,12 @@ export function WorkspaceLayout({
 
   return (
     <div className="min-h-screen bg-bg text-text-primary flex">
+      <a
+        href="#workspace-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-white"
+      >
+        Skip to content
+      </a>
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -246,7 +252,7 @@ export function WorkspaceLayout({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-8">{children}</main>
+        <main id="workspace-main" className="flex-1 overflow-y-auto p-4 sm:p-8">{children}</main>
       </div>
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

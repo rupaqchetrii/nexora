@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -7,9 +7,16 @@ import { ForgotPasswordPage } from './pages/Auth/ForgotPasswordPage';
 import { LoginPage } from './pages/Auth/LoginPage';
 import { RegisterPage } from './pages/Auth/RegisterPage';
 import { LandingPage } from './pages/Landing/LandingPage';
-import { SharedNotebookPage } from './pages/Shared/SharedNotebookPage';
-import { NotebookEditorPage } from './pages/Workspace/NotebookEditorPage';
-import { WorkspacePage } from './pages/Workspace/WorkspacePage';
+
+const SharedNotebookPage = lazy(() =>
+  import('./pages/Shared/SharedNotebookPage').then((m) => ({ default: m.SharedNotebookPage })),
+);
+const NotebookEditorPage = lazy(() =>
+  import('./pages/Workspace/NotebookEditorPage').then((m) => ({ default: m.NotebookEditorPage })),
+);
+const WorkspacePage = lazy(() =>
+  import('./pages/Workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
+);
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, isConfigured } = useAuth();
@@ -33,7 +40,14 @@ export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <Routes>
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-bg flex items-center justify-center text-sm text-text-secondary">
+              Loading NEXORA...
+            </div>
+          }
+        >
+          <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -97,6 +111,7 @@ export function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         <Toaster position="bottom-right" richColors />
       </AuthProvider>
     </ThemeProvider>

@@ -85,6 +85,7 @@ export function NotebookEditorPage() {
   const [showWorkspaceRail, setShowWorkspaceRail] = useState(true);
   const [showPageStrip, setShowPageStrip] = useState(true);
   const [showAssetStudio, setShowAssetStudio] = useState(true);
+  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'pages' | 'studio'>('none');
   const [studioTab, setStudioTab] = useState<StudioAssetTab>('stickers');
 
   const [exportOpen, setExportOpen] = useState(false);
@@ -231,6 +232,12 @@ export function NotebookEditorPage() {
 
   return (
     <div className="h-screen bg-bg text-text-primary flex flex-col overflow-hidden">
+      <a
+        href="#studio-main-canvas"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-white"
+      >
+        Skip to editor
+      </a>
       {/* Top Studio Navigation Bar */}
       {!focusMode && (
         <header className="h-14 border-b border-border bg-surface/90 backdrop-blur-md px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0 z-20">
@@ -506,7 +513,10 @@ export function NotebookEditorPage() {
         )}
 
         {/* Region C & D: Central Canvas + Floating Glass Capsule Toolbar */}
-        <main className="flex-1 min-w-0 flex flex-col bg-bg/60 p-3 sm:p-5 overflow-hidden">
+        <main
+          id="studio-main-canvas"
+          className="flex-1 min-w-0 flex flex-col bg-bg/60 p-3 sm:p-5 overflow-hidden"
+        >
           {!focusMode && (
             <div className="mb-3 flex items-center justify-between gap-2">
               <button
@@ -691,6 +701,107 @@ export function NotebookEditorPage() {
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+
+      {/* Mobile / Tablet Compact Bottom Bar */}
+      {!focusMode && (
+        <div className="md:hidden border-t border-border bg-surface px-4 py-2 flex items-center justify-around text-xs shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileDrawer((d) => (d === 'pages' ? 'none' : 'pages'))}
+            className={`px-3 py-1.5 rounded-control font-medium ${
+              mobileDrawer === 'pages' ? 'bg-accent/15 text-accent' : 'text-text-secondary'
+            }`}
+          >
+            Pages ({pages.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileDrawer((d) => (d === 'studio' ? 'none' : 'studio'))}
+            className={`px-3 py-1.5 rounded-control font-medium ${
+              mobileDrawer === 'studio' ? 'bg-accent/15 text-accent' : 'text-text-secondary'
+            }`}
+          >
+            Studio Assets
+          </button>
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            className="px-3 py-1.5 rounded-control font-medium text-text-secondary"
+          >
+            Export
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Drawer Overlay */}
+      {mobileDrawer !== 'none' && (
+        <div
+          className="fixed inset-0 z-40 bg-black/45 md:hidden flex justify-end"
+          onClick={() => setMobileDrawer('none')}
+        >
+          <div
+            className="h-full bg-surface border-l border-border flex"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {mobileDrawer === 'pages' ? (
+              <PageThumbnailStrip
+                pages={pages}
+                activePageId={activePage?.id ?? null}
+                defaultMode={notebook?.editor_mode ?? 'document'}
+                onSelectPage={(id) => {
+                  setActivePageId(id);
+                  setMobileDrawer('none');
+                }}
+                onAddPage={handleAddPage}
+                onDuplicatePage={handleDuplicatePage}
+                onDeletePage={handleDeletePage}
+                onReorderPage={(pageId, newPageNumber) =>
+                  movePage.mutate({ pageId, newPageNumber })
+                }
+              />
+            ) : (
+              <CreativeAssetStudio
+                activeTab={studioTab}
+                onTabChange={setStudioTab}
+                background={pageBackground}
+                onBackgroundChange={handleBackgroundChange}
+                templates={templates}
+                assets={assets}
+                onInsertSticker={(emoji, label) => {
+                  ensureCanvasThen(() => canvasRef.current?.addSticker(emoji, label));
+                  setMobileDrawer('none');
+                }}
+                onInsertStickyNote={(bg, colour) => {
+                  ensureCanvasThen(() => canvasRef.current?.addStickyNote(bg, colour));
+                  setMobileDrawer('none');
+                }}
+                onInsertShape={(shapeKind) => {
+                  ensureCanvasThen(() => canvasRef.current?.addShape(shapeKind));
+                  setMobileDrawer('none');
+                }}
+                onApplyTemplate={(tpl) => {
+                  void handleApplyTemplate(tpl);
+                  setMobileDrawer('none');
+                }}
+                onUploadFile={async (file) => {
+                  const url = await handleUploadImage(file);
+                  if (activePageType === 'canvas') {
+                    canvasRef.current?.addImageUrl(url);
+                  }
+                  setMobileDrawer('none');
+                }}
+                onInsertAssetImage={(asset) => {
+                  ensureCanvasThen(() =>
+                    canvasRef.current?.addImageUrl(asset.storage_path, asset.id),
+                  );
+                  setMobileDrawer('none');
+                }}
+                onDeleteAsset={handleDeleteAsset}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

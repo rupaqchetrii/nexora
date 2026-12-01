@@ -7,6 +7,25 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-tiptap': [
+            '@tiptap/react',
+            '@tiptap/starter-kit',
+            '@tiptap/extension-table',
+            '@tiptap/extension-code-block-lowlight',
+            'lowlight',
+            'katex',
+          ],
+          'vendor-konva': ['konva', 'react-konva'],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
