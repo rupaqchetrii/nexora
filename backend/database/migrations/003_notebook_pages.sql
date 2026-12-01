@@ -2,7 +2,7 @@
 -- Run with Supabase SQL editor or db migration tool
 
 CREATE TABLE IF NOT EXISTS pages (
-  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   notebook_id uuid NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
   page_number integer NOT NULL,
   content jsonb NOT NULL DEFAULT '{}'::jsonb, -- store ProseMirror JSON
@@ -16,9 +16,9 @@ CREATE TABLE IF NOT EXISTS pages (
 CREATE INDEX IF NOT EXISTS idx_pages_notebook_id ON pages (notebook_id, page_number);
 
 -- RLS: each user can access only pages of their notebooks
--- Assuming a policy on notebooks that restricts by user_id, we reuse it via a view
--- But for simplicity, we add a policy that checks notebook ownership via a subquery
+ALTER TABLE pages ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "pages_user_access" ON pages;
 CREATE POLICY "pages_user_access" ON pages
   USING (
     EXISTS (
@@ -26,5 +26,3 @@ CREATE POLICY "pages_user_access" ON pages
        WHERE n.id = pages.notebook_id AND n.user_id = auth.uid()
     )
   );
-
-ALTER TABLE pages ENABLE ROW LEVEL SECURITY;

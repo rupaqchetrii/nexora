@@ -1,7 +1,7 @@
 -- Phase 6 Migration: Page Version History & Private-by-Default Share Links
 
 CREATE TABLE IF NOT EXISTS page_versions (
-  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   page_id uuid NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
   version_number integer NOT NULL,
   page_type text NOT NULL DEFAULT 'document' CHECK (page_type IN ('document', 'canvas')),
@@ -16,6 +16,7 @@ CREATE INDEX IF NOT EXISTS idx_page_versions_page_id ON page_versions (page_id, 
 
 ALTER TABLE page_versions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "page_versions_owner_all" ON page_versions;
 CREATE POLICY "page_versions_owner_all" ON page_versions
   USING (
     EXISTS (
@@ -26,7 +27,7 @@ CREATE POLICY "page_versions_owner_all" ON page_versions
   );
 
 CREATE TABLE IF NOT EXISTS share_links (
-  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   resource_type text NOT NULL DEFAULT 'notebook' CHECK (resource_type IN ('notebook', 'page')),
   resource_id uuid NOT NULL,
   created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -42,6 +43,7 @@ CREATE INDEX IF NOT EXISTS idx_share_links_token_hash ON share_links (token_hash
 
 ALTER TABLE share_links ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "share_links_owner_all" ON share_links;
 CREATE POLICY "share_links_owner_all" ON share_links
   USING (created_by = auth.uid())
   WITH CHECK (created_by = auth.uid());

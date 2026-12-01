@@ -7,7 +7,7 @@ ALTER TABLE pages
 
 -- 2. Assets table for uploaded images and attachments
 CREATE TABLE IF NOT EXISTS assets (
-  id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   storage_path text NOT NULL,
   original_name text NOT NULL,
@@ -22,6 +22,7 @@ CREATE INDEX IF NOT EXISTS idx_assets_user_id ON assets (user_id, created_at DES
 
 ALTER TABLE assets ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "assets_owner_all" ON assets;
 CREATE POLICY "assets_owner_all" ON assets
   USING (user_id = auth.uid())
   WITH CHECK (user_id = auth.uid());
